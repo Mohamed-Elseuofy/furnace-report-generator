@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>BA-1101 Furnace Report Generator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.3/html2pdf.bundle.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      background: #f4f4f4;
+    }
+    h1, h2, h3 {
+      text-align: center;
+      color: #003366;
+    }
+    input, textarea, select {
+      padding: 6px;
+      margin: 5px;
+    }
+    .btn {
+      display: block;
+      margin: 15px auto;
+      padding: 10px 20px;
+      background: #007acc;
+      color: white;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+    }
+    table {
+      width: 100%;
+      margin-top: 20px;
+      border-collapse: collapse;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 8px;
+      text-align: center;
+    }
+    th {
+      background: #e6f0ff;
+    }
+    .section {
+      background: white;
+      padding: 20px;
+      margin-top: 20px;
+    }
+    .recommendation {
+      background: #eefaf0;
+      padding: 15px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="section">
+  <h1>Comprehensive Energy Efficiency Report</h1>
+  <h2>BA-1101 – <input id="reportDate" value="August 25" /></h2>
+
+  <p><strong>AMOC: Alexandria Mineral Oils Company (AMOC)</strong><br>
+  <a href="https://www.amoceg.com" target="_blank">https://www.amoceg.com</a><br>
+  AMOC Refinery · Company Profile · OUR CORE VALUES · Saving Energy for today & tomorrow</p>
+
+  <h3>Executive Report Summary</h3>
+  <p>This detailed report provides a thorough evaluation of the BA 1101 (Hot Oil Heater) based on the provided operational data and design specifications. The analysis aims to measure the actual performance of the unit against its design efficiency of 90%.</p>
+  <p><strong>Unit100:</strong> BA 1101 (Hot Oil Heater)</p>
+</div>
+
+<div class="section">
+  <h3>Input Data</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Fuel Gas (Nm³/hr)</th>
+        <th>O₂ (%)</th>
+        <th>Stack Temp (°C)</th>
+        <th>Combustion Air (Nm³/hr)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><input id="fuelGas" value="1662.2" /></td>
+        <td><input id="oxygen" value="7.0" /></td>
+        <td><input id="stackTemp" value="179.7" /></td>
+        <td><input id="combustionAir" value="23439.5" /></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="section" id="report">
+  <h3>Performance Analysis</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Metric</th>
+        <th>Result (kcal)</th>
+        <th>% of Total Input</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1. Stack Heat Loss</td>
+        <td id="repStackLoss"></td>
+        <td id="repStackPercent"></td>
+      </tr>
+      <tr>
+        <td>2. Heat Losses through Wall & Radiation</td>
+        <td id="repWallLoss"></td>
+        <td>4.000%</td>
+      </tr>
+      <tr>
+        <td>3. Unburnt Fuel Loss</td>
+        <td id="repUnburntLoss"></td>
+        <td id="repUnburntPercent"></td>
+      </tr>
+      <tr>
+        <td><strong>Final Energy Efficiency</strong></td>
+        <td colspan="2" id="repFinalEfficiency"></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Recommendations</h3>
+  <textarea id="recommendationInput" rows="4" style="width: 100%;">1. Reduce stack temperature (179 ℃ still can be reduced).
+2. Great work, The Specific Energy Consumption (SEC) is decreased to 2.06.
+3. Estimated cost saving is LE 124,948.19 per month.</textarea>
+  <div class="recommendation" id="recommendationOutput"></div>
+</div>
+
+<!-- BUTTONS -->
+<button class="btn" onclick="fillReport()">🔍 Calculate</button>
+<button class="btn" onclick="generatePDF()">📄 Generate PDF Report</button>
+
+<script>
+function fillReport() {
+  const fuelGas = parseFloat(document.getElementById("fuelGas").value);
+  const o2 = parseFloat(document.getElementById("oxygen").value);
+  const stackTemp = parseFloat(document.getElementById("stackTemp").value);
+  const combustionAir = parseFloat(document.getElementById("combustionAir").value);
+  const ambientTemp = 25;
+  const cp = 1; // kJ/kg.K
+  const density = 1.225; // kg/Nm3
+  const kcalConversion = 0.239006;
+  const HV = 8573; // kcal/Nm3
+
+  const totalFlow = fuelGas + combustionAir;
+  const massFlow = totalFlow * density;
+  const qStack_kJ = massFlow * cp * (stackTemp - ambientTemp);
+  const qStack_kcal = qStack_kJ / kcalConversion;
+
+  const totalEnergyIn = fuelGas * HV;
+  const stackPercent = (qStack_kcal / totalEnergyIn) * 100;
+  const wallLoss = 0.04 * totalEnergyIn;
+
+  const combustionEff = 99 - ((o2 - 3) * 0.5);
+  const effDecimal = combustionEff / 100;
+  const unburntLoss = fuelGas * (1 - effDecimal) * HV;
+  const unburntPercent = (unburntLoss / totalEnergyIn) * 100;
+
+  const finalEff = 100 - (stackPercent + 4 + unburntPercent);
+
+  // Update table
+  document.getElementById("repStackLoss").textContent = qStack_kcal.toFixed(2);
+  document.getElementById("repStackPercent").textContent = stackPercent.toFixed(3) + "%";
+  document.getElementById("repWallLoss").textContent = wallLoss.toFixed(2);
+  document.getElementById("repUnburntLoss").textContent = unburntLoss.toFixed(2);
+  document.getElementById("repUnburntPercent").textContent = unburntPercent.toFixed(3) + "%";
+  document.getElementById("repFinalEfficiency").textContent = finalEff.toFixed(4) + "%";
+
+  // Recommendation list output
+  const recLines = document.getElementById("recommendationInput").value.split(/\n+/);
+  document.getElementById("recommendationOutput").innerHTML = "<ul>" + recLines.map(r => `<li>${r}</li>`).join("") + "</ul>";
+}
+
+function generatePDF() {
+  fillReport(); // ensure data is fresh
+  const report = document.getElementById("report");
+  report.style.display = "block";
+
+  setTimeout(() => {
+    html2pdf().from(document.body).set({
+      margin: 0.5,
+      filename: `BA-1101_Report_${document.getElementById("reportDate").value}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2 },
+      jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
+    }).save();
+  }, 500);
+}
+</script>
+</body>
+</html>
